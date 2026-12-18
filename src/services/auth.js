@@ -17,23 +17,24 @@ export async function createSession(userId) {
   return session;
 }
 
-export async function setSessionCookies(res, session) {
-  res.cookie('accessToken', session.accessToken, {
+export function setSessionCookies(res, session) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const baseOptions = {
     httpOnly: true,
-    secure: true,
-    sameSite: 'none',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+  };
+
+  res.cookie('accessToken', session.accessToken, {
+    ...baseOptions,
     maxAge: FIFTEEN_MINUTES,
   });
   res.cookie('refreshToken', session.refreshToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
+    ...baseOptions,
     maxAge: ONE_DAY,
   });
-  res.cookie('sessionId', session._id, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
+  res.cookie('sessionId', String(session._id), {
+    ...baseOptions,
     maxAge: ONE_DAY,
   });
 }

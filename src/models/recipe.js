@@ -32,6 +32,7 @@ const recipeSchema = new Schema(
     category: {
       type: String,
       required: true,
+      trim: true,
     },
     ingredients: {
       type: [recipeIngredientSchema],
@@ -43,7 +44,7 @@ const recipeSchema = new Schema(
       required: true,
       trim: true,
     },
-    image: {
+    thumb: {
       type: String,
       default: null,
     },

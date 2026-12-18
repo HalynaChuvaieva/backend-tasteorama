@@ -19,14 +19,11 @@ export const getAllRecipes = async (req, res, next) => {
 
     const recipesQuery = Recipe.find();
 
-    // 1. Пошук за словом у назві рецепта
     if (keyword) {
       recipesQuery.where({ title: { $regex: keyword, $options: 'i' } });
     }
 
-    // 2. Пошук за категорією (прямий збіг рядка)
     if (category) {
-      // Використовуємо regex для пошуку без врахування регістру (щоб "chicken" і "Chicken" працювали)
       recipesQuery.where({ category: { $regex: category, $options: 'i' } });
     }
 
@@ -85,51 +82,62 @@ export const getRecipeById = async (req, res, next) => {
   }
 };
 
-export const createRecipe = async (req, res) => {
-  console.log(req.file, req.user);
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  const {
-    title,
-    description,
-    time,
-    calories,
-    category,
-    ingredients,
-    instructions,
-  } = req.body;
+export const createRecipe = async (req, res, next) => {
+  try {
+    const {
+      title,
+      description,
+      time,
+      calories,
+      category,
+      ingredients,
+      instructions,
+    } = req.body;
 
-  const categoryExists = await Categories.findOne({ name: category });
-  if (!categoryExists) {
-    throw createHttpError(400, 'Category not found');
+    const categoryExists = await Categories.findOne({
+      name: { $regex: `^${escapeRegex(category.trim())}$`, $options: 'i' },
+    });
+    if (!categoryExists) {
+      throw createHttpError(400, 'Category not found');
+    }
+
+    const ingredientIds = ingredients.map((item) => item.id);
+    const uniqueIds = [...new Set(ingredientIds)];
+    const existingIngredientsCount = await Ingredient.countDocuments({
+      _id: { $in: uniqueIds },
+    });
+
+    if (existingIngredientsCount !== uniqueIds.length) {
+      throw createHttpError(400, 'One or more ingredients not found');
+    }
+
+    let thumb = null;
+    if (req.file) {
+      const result = await saveFileToCloudinary(req.file.buffer, {
+        folder: 'recipes-app/recipes',
+        publicId: `recipe_${req.user._id}_${Date.now()}`,
+      });
+      thumb = result?.secure_url || null;
+    }
+
+    const recipe = await Recipe.create({
+      title,
+      description,
+      time,
+      calories,
+      category: categoryExists.name,
+      ingredients,
+      instructions,
+      owner: req.user._id,
+      thumb,
+    });
+
+    res.status(201).json(recipe);
+  } catch (error) {
+    next(error);
   }
-  const ingredientIds = ingredients.map((item) => item.id);
-  const uniqueIds = [...new Set(ingredientIds)];
-  const existingIngredientsCount = await Ingredient.countDocuments({
-    _id: { $in: uniqueIds },
-  });
-
-  if (existingIngredientsCount !== uniqueIds.length) {
-    throw createHttpError(400, 'One or more ingredients not found');
-  }
-
-  let result = null;
-  if (req.file) {
-    result = await saveFileToCloudinary(req.file.buffer, req.user._id);
-    console.log(result);
-  }
-
-  const recipe = await Recipe.create({
-    title,
-    description,
-    time,
-    calories,
-    category,
-    ingredients,
-    instructions,
-    owner: req.user._id,
-    image: result?.secure_url || null,
-  });
-  res.status(201).json(recipe);
 };
 
 export const getMyRecipes = async (req, res) => {
@@ -242,7 +250,7 @@ export const getFavoriteRecipes = async (req, res, next) => {
       message: 'Favorite recipes retrieved successfully',
       page: parsedPage,
       perPage: parsedPerPage,
-      totalFavorites,
+      totalRecipes: totalFavorites,
       totalPages,
       recipes,
     });

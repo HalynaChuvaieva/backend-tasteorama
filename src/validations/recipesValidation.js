@@ -68,7 +68,19 @@ export const createRecipeSchema = {
     instructions: Joi.string().max(1200).required(),
   }),
 };
-export const updateRecipeSchema = {};
+
+export const updateRecipeSchema = {
+  [Segments.PARAMS]: recipeIdSchema[Segments.PARAMS],
+  [Segments.BODY]: Joi.object({
+    title: Joi.string().max(64),
+    description: Joi.string().max(200),
+    time: Joi.number().min(1).max(360),
+    calories: Joi.number().integer().min(1).max(10000),
+    category: Joi.string(),
+    ingredients: Joi.any().custom(parseAndValidateIngredients),
+    instructions: Joi.string().max(1200),
+  }),
+};
 
 export const getFavoriteRecipesSchema = {
   [Segments.QUERY]: Joi.object({

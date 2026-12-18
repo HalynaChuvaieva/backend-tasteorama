@@ -30,6 +30,7 @@ router.get(
   getFavoriteRecipes);
 
 router.get('/api/recipes/:recipeId', celebrate(recipeIdSchema), getRecipeById);
+
 router.post(
   '/api/recipes/',
   authenticate,
